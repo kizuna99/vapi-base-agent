@@ -15,14 +15,17 @@ MODEL = os.environ.get("VAPI_MODEL", "venice/llama-3.2-3b")
 VAPI_CLI = os.environ.get("VAPI_CLI", "vapi")
 
 def router_chat(prompt):
-    req = urllib.request.Request(ROUTER_URL, data=json.dumps({
-        "model": MODEL,
-        "messages": [{"role": "user", "content": prompt}],
-        "max_tokens": 200,
-    }).encode(), headers={"Authorization": f"Bearer {ROUTER_KEY}",
-                           "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.load(r)["choices"][0]["message"]["content"].strip()
+    """LLM inference through the vAPI Router via the official CLI."""
+    out = subprocess.run([VAPI_CLI, "router", "chat", "--model", MODEL,
+                          "--max-tokens", "200", prompt],
+                         capture_output=True, text=True, timeout=180)
+    if out.returncode != 0:
+        print(out.stderr[-1000:], file=sys.stderr); sys.exit(1)
+    try:
+        data = json.loads(out.stdout)
+        return data["choices"][0]["message"]["content"].strip()
+    except Exception:
+        return out.stdout.strip()[-1000:]
 
 def paid_call():
     """Pay the LI.FI chains endpoint through vAPI Call x402 (Base USDC)."""
